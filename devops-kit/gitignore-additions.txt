@@ -1,0 +1,4 @@
+
+# Docker stack
+/backups/
+!.env.docker.example

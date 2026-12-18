@@ -1,0 +1,99 @@
+# Acoustic Sense: single-command stack (SRDS MNT-3, AVL-1, POR-2).
+#   cp .env.docker.example .env   (then set AUTH_SECRET and POSTGRES_PASSWORD)
+#   docker compose up -d --build
+# Only nginx (80/443) is reachable from outside. The app, database and backups stay on the internal
+# network. Mosquitto 1883 is published on 127.0.0.1 only, so the simulator on the host can reach it.
+
+name: acoustic-sense
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: acoustic_sense
+    volumes:
+      - pgdata:/var/lib/postgresql/data          # named volume: data survives `docker compose down`
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d acoustic_sense"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro   # bind mount: config from git
+      - mosq_data:/mosquitto/data                                          # named volume: retained msgs
+    ports:
+      - "127.0.0.1:1883:1883"
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -t '$$SYS/broker/uptime' -C 1 -W 3"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  app:
+    build: .
+    image: acoustic-sense/app:${APP_TAG:-local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/acoustic_sense
+      DB_POOL_MAX: "10"
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (32+ chars)}
+      APP_URL: ${APP_URL:-https://localhost}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-AcousticDemo#2026}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+    volumes:
+      - devmail:/app/dev-mail                    # mocked e-mails (.eml) persist without SMTP
+    expose:
+      - "3000"                                   # internal only; reached through nginx
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/gen-cert.sh:/docker-entrypoint.d/05-gen-cert.sh:ro
+      - certs:/etc/nginx/certs
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups                       # bind mount: dumps land on the host
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/acoustic_sense_$$(date +%F_%H%M).sql.gz
+          pg_dump -h db -U postgres acoustic_sense | gzip > "$$f" && echo "[backup] wrote $$f"
+          find /backups -name '*.sql.gz' -mtime +7 -delete
+          sleep 86400
+        done
+
+volumes:
+  pgdata:
+  mosq_data:
+  certs:
+  devmail:

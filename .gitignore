@@ -1,0 +1,16 @@
+# Secrets and local runtime data: never commit
+.env
+.env.*
+!.env.docker.example
+**/.env
+*.pem
+*.key
+*.crt
+backups/
+**/backups/
+nginx/certs/
+**/nginx/certs/
+node_modules/
+.next/
+.data/
+dev-mail/
