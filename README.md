@@ -108,7 +108,19 @@ For the Jenkins run: create a Pipeline job from SCM with this repo (`devops-kit/
 
 ## Status and limits
 
-- Verified on 22 Dec 2026: patch application, lint, typecheck, 108/108 unit tests, ruff, the secret scan with leak probes, `docker compose config`, the env fail-fast, `/api/health`, and **Selenium 7/7** against the kit-applied app. See [docs/DEVOPS.md](docs/DEVOPS.md#verification-record-22-dec-2026).
-- **Not yet run here:** the image build and `docker compose up` with Grafana and the containerized Selenium. The build machine ran out of disk space and Docker Desktop's image store failed. Also not yet run: a real Jenkins server run.
-- The kit isn't merged into the app repo yet, because that needs collaborator access for `faaizkhanM` ([how to sync](docs/DEVOPS.md#syncing-back-to-the-app-repository)).
-- Not covered: Mosquitto TLS on 8883, CA-signed certificates, model/MFCC manifest versioning, and a separate ingestion-worker container.
+- **Verified on 22 Dec 2026 on a running stack:**
+  - `docker compose up --build --wait` with every service healthy, and `/api/health` returning ok
+  - **Selenium RBAC 7/7** in the compose `e2e` profile
+  - Grafana datasource and dashboard, and the least-privilege `grafana_ro` role
+  - automatic restart of a killed app
+  - 108/108 unit tests, lint, typecheck, and the secret scan
+
+  Details are in [docs/DEVOPS.md](docs/DEVOPS.md#full-stack-run-22-dec-2026-after-disk-space-was-freed).
+- **App repo:** branch `ci/devops-must-haves` is pushed to `ViRus06-R/Acoustic_sense`; PR handoff in [docs/APP_PR_HANDOFF.md](docs/APP_PR_HANDOFF.md).
+- **Not yet done:**
+  - a Jenkins server run with the GitHub webhook
+  - the approval-gated deploy (needs a VM)
+  - security scans
+  - model/MFCC manifest versioning
+  - branch protection on the app's `main`
+- Not covered: Mosquitto TLS on 8883, CA-signed certificates, and a separate ingestion-worker container.

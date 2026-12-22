@@ -47,11 +47,12 @@ One command starts everything: `docker compose up -d --build --wait`.
 | `db` | `postgres:17-alpine` | `pg_isready` | unless-stopped | volume `pgdata`; `db/init` creates the read-only `grafana_ro` role |
 | `mosquitto` | `eclipse-mosquitto:2` | authenticated `$SYS` subscribe | unless-stopped | volume `mosq_data`. Password file + ACL are generated from env at start; anonymous clients refused |
 | `app` | `acoustic-sense/app:<tag>` (built) | `GET /api/health` | unless-stopped | volume `devmail` |
-| `nginx` | `nginx:1.27-alpine` | `GET https://127.0.0.1/api/health` | unless-stopped | volume `certs` (self-signed, generated) |
+| `certs` (one-shot) | `python:3.12-slim` | exits 0 | no | writes the self-signed certificate into volume `certs` once, offline (openssl ships in the image) |
+| `nginx` | `nginx:1.27-alpine` | `GET https://127.0.0.1/api/health` | unless-stopped | volume `certs` (read-only); starts after `certs` completed |
 | `grafana` | `grafana/grafana:12.0.0` | `GET /api/health` | unless-stopped | volume `grafana_data`; datasource + dashboard provisioned from git |
 | `backup` | `postgres:17-alpine` | (loop) | unless-stopped | bind mount `./backups` (git-ignored) |
-| `simulator` (profile `sim`) | `python:3.12-slim` | – | unless-stopped | reads `scripts/` read-only |
-| `selenium`, `e2e` (profile `e2e`) | `selenium/standalone-chrome:4.27.0`, `python:3.12-slim` | `/status` ready | – | `./reports` |
+| `simulator` (profile `sim`) | `python:3.12-slim` | – | unless-stopped | reads `scripts/` read-only; `pip_cache` volume |
+| `selenium`, `e2e` (profile `e2e`) | `selenium/standalone-chrome:4.27.0`, `python:3.12-slim` | `/status` ready | – | `./reports`, `pip_cache`. The browser opens `APP_URL` (the same origin a human uses); Chrome `--host-resolver-rules` maps `localhost` to the nginx container, so CSRF origin checks stay strict |
 
 `depends_on: condition: service_healthy` orders start-up: db, mosquitto, then app, then nginx. Required secrets use `${VAR:?message}`, so compose refuses to start without them.
 
@@ -147,7 +148,34 @@ Run on Windows 11 against `ViRus06-R/Acoustic_sense@a29c0a8` with the kit applie
 | **Selenium RBAC suite** (local headless Chrome against the kit-applied app on PGlite + Aedes + `next dev`, simulator running) | **7 / 7 passed** |
 | Mutation check: Viewer allowed on the acknowledge route | Selenium fails (`assert 200 == 403`), so the suite does catch RBAC regressions; reverted |
 
-**Not run on this machine:** the image build, `docker compose up`, the Grafana container, the containerized Selenium profile, and a Jenkins server run. The C: drive ran out of space (about 20 MB free) during the image pulls, and Docker Desktop's image store then returned I/O errors. To complete the check, free ~10 GB, restart Docker Desktop, and run the [defense demo commands](../README.md#defense-demo-exact-commands). The compose file is validated, the app image recipe is the one built and tested in the earlier audit (`VIVA_DEVOPS_AUDIT.md` section 5), and the only Dockerfile change is the healthcheck URL.
+### Full-stack run (22 Dec 2026, after disk space was freed)
+
+Run on app branch `ci/devops-must-haves` (`a29c0a8` + kit) under Docker Desktop 29.8, Compose 5.5:
+
+| Check | Result |
+|---|---|
+| `docker compose config` | valid; 10 services including profiles |
+| `docker compose up -d --build --wait` | app image builds; db, mosquitto, app, nginx, grafana, backup **healthy**; `certs` exited 0; exit code 0 |
+| `GET https://localhost/api/health` | `{"status":"ok","db":"up","broker":"connected"}` (after `configure-stack`) |
+| `http://localhost/login` | `301 -> https://localhost/login`; port 3000 refused from the host |
+| Anonymous `mosquitto_sub` | `Connection Refused: not authorised` |
+| Seed + `configure-stack` + simulator | broker host `mosquitto:1883`; `grafana_ro` granted 6 tables + 11 `nodes` columns; fresh telemetry rows reach Postgres through the authenticated broker |
+| **Selenium RBAC** (`docker compose --profile e2e run --rm e2e`, Remote Chrome to nginx) | **7 / 7 passed** |
+| Grafana | `/api/health` database ok, v12.0.0; datasource health "Database Connection OK"; dashboard *Acoustic Sense - system health* provisioned; live query: 23 nodes online, 5 open alerts, 208,306 telemetry rows |
+| Least privilege as `grafana_ro` | `permission denied for table users`; `permission denied for table nodes` on `mqtt_password_hash`; `DELETE` → `cannot execute DELETE in a read-only transaction` |
+| Self-healing | app PID 1 killed → `RestartCount 0 -> 1`, healthy again |
+| Fresh `apply-kit.sh` on pristine `a29c0a8` | 0 files differ from the verified tree |
+
+**Defects found by the full-stack run and fixed in the kit:**
+
+1. `next build` failed with `DATABASE_URL must be set in production`. The URL was resolved when the module was imported, and the build imports routes with `NODE_ENV=production`. This would also have broken Vercel builds. It is now resolved on first connection, and the build phase falls back to the unused dev default.
+2. The CLI helper `loadLocalEnvFile` made Turbopack trace the whole project into the server bundle. It moved to `scripts/cli-env.ts`.
+3. nginx hung on `apk add openssl` at start-up, a network dependency on the demo day. The certificate now comes from a one-shot `certs` service whose image already has openssl.
+4. The containerized Selenium browser posted from `https://nginx`, so the app's CSRF origin check blocked sign-in. The browser now uses `APP_URL` with a Chrome host-resolver rule; the app's checks are unchanged.
+5. `pip install` timed out on a slow link. Retries, a longer timeout and a `pip_cache` volume fixed it.
+6. The app repo had no `.gitattributes`, so a Windows checkout would give CRLF container scripts. The kit now ships one (`*.sh`, `*.conf`, `*.yml`, `Dockerfile`, … as LF).
+
+**Still not run:** a Jenkins server run, the approval-gated deploy and the security-scan stage.
 
 ## Syncing back to the app repository
 
