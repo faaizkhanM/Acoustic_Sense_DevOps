@@ -1,102 +1,114 @@
 # Acoustic Sense: DevOps
 
-Container, reverse-proxy and CI setup for **Acoustic Sense**, an edge-ML industrial acoustic health monitor. This is a final-year project at COMSATS University Islamabad, Wah Campus, by Faaiz Khan and Muhammad Hamza.
+This repo holds the DevOps layer for **Acoustic Sense**, an edge-ML acoustic anomaly detection system and final-year project at COMSATS University Islamabad, Wah Campus, by Muhammad Hamza (`ViRus06-R`) and Faaiz Khan (`faaizkhanM`). The application itself is in [ViRus06-R/Acoustic_sense](https://github.com/ViRus06-R/Acoustic_sense).
 
-This repository holds the deployment layer for the web dashboard in [ViRus06-R/Acoustic_sense](https://github.com/ViRus06-R/Acoustic_sense). It covers the SRDS requirements for Docker deployment:
+It implements the five **MUST ADD** items from the project's DevOps plan:
 
-- **OE-5 / POR-2:** run on any Linux host with Docker.
-- **MNT-3:** start the backend, broker and database with a single Docker Compose command.
-- **AVL-1:** automatic restarts and daily database backups.
+| # | Concept | Where |
+|---|---|---|
+| 1 | Git workflow: branches, PR review, CODEOWNERS, commit convention, MQTT contract test | [`devops-kit/CONTRIBUTING.md`](devops-kit/CONTRIBUTING.md), [`devops-kit/.github/`](devops-kit/.github) |
+| 2 | Docker + docker-compose: Postgres, Mosquitto, app (web + API), Nginx, Grafana, backups | [`devops-kit/docker-compose.yml`](devops-kit/docker-compose.yml) |
+| 3 | Jenkins CI pipeline: lint → unit → build → compose up → seed + simulator → Selenium → push → approval → deploy → health | [`devops-kit/Jenkinsfile`](devops-kit/Jenkinsfile) |
+| 4 | Automated tests: 108 unit tests + Selenium RBAC suite (Viewer can't acknowledge, Engineer can't open Users) | [`devops-kit/tests/`](devops-kit/tests) |
+| 5 | Config and secrets: runtime env validation, empty templates, generated secrets, Jenkins credentials, secret scan | [`devops-kit/lib/server/env.ts`](devops-kit/lib/server/env.ts), [`devops-kit/scripts/ci/`](devops-kit/scripts/ci) |
 
-## Contents
+- **Architecture, pipeline, secrets, skipped items, verification record:** [docs/DEVOPS.md](docs/DEVOPS.md)
+- **Status tracker** (the spreadsheet as a table): [docs/DEVOPS_PLAN.md](docs/DEVOPS_PLAN.md)
+- **Earlier audit** of the app against the SRDS: [VIVA_DEVOPS_AUDIT.md](VIVA_DEVOPS_AUDIT.md)
 
-```
-devops-kit/
-├── Dockerfile                 Next.js app image: Node 24, non-root user, healthcheck
-├── .dockerignore
-├── docker-compose.yml         db · mosquitto · app · nginx · backup
-├── .env.docker.example        required settings (copy to .env)
-├── nginx/
-│   ├── nginx.conf             HTTP→HTTPS, TLS 1.2/1.3, X-Forwarded-For overwrite, SSE on /api/stream
-│   └── gen-cert.sh            self-signed certificate on first start (demo)
-├── mosquitto/mosquitto.conf   Eclipse Mosquitto 2, persistence on
-├── .github/workflows/ci.yml   lint → typecheck → test → Docker build → compose check
-└── gitignore-additions.txt    lines to append to the app repo's .gitignore
-VIVA_DEVOPS_AUDIT.md           repo-vs-SRDS audit, test evidence and demo script
-```
-
-## Architecture
+## Layout
 
 ```
-                 :80 / :443 (only public ports)
-Browser ──HTTPS──▶ nginx ──HTTP──▶ app:3000 ──SQL──▶ db:5432 (Postgres 17)
-                                      ▲                 │
-ESP32-S3 / simulator ──MQTT──▶ mosquitto:1883           └──▶ backup (daily pg_dump → ./backups)
+devops-kit/                       applied to the app repo by apply-kit.sh
+├── apply-kit.sh                  copy files + apply patches + extend .gitignore
+├── patches/0001-config-secrets-env-validation.patch
+│                                 edits to existing app files (env validation, no hard-coded secrets)
+├── docker-compose.yml  Dockerfile  .dockerignore  .env.docker.example
+├── Jenkinsfile                   declarative CI/CD pipeline
+├── CONTRIBUTING.md  .github/     Git workflow, CODEOWNERS, PR template, Actions mirror
+├── nginx/  mosquitto/  db/init/  grafana/        service config (no secrets)
+├── scripts/ci/                   gen-env.mjs · check-secrets.sh · configure-stack.mjs
+├── lib/server/env.ts             runtime env validation (Zod)
+├── app/api/health/route.ts       GET /api/health
+└── tests/                        env + MQTT contract (Vitest) · selenium/ RBAC suite (pytest)
+docs/DEVOPS.md  docs/DEVOPS_PLAN.md
 ```
 
-| Service | Image | Restart | Healthcheck | Persistence |
-|---|---|---|---|---|
-| `db` | `postgres:17-alpine` | unless-stopped | `pg_isready` | volume `pgdata` |
-| `mosquitto` | `eclipse-mosquitto:2` | unless-stopped | `$SYS` subscribe | volume `mosq_data`, config bind mount |
-| `app` | `acoustic-sense/app:<tag>` | unless-stopped | `GET /api/public/branding` | volume `devmail` |
-| `nginx` | `nginx:1.27-alpine` | unless-stopped | — | volume `certs`, config bind mount |
-| `backup` | `postgres:17-alpine` | unless-stopped | — | bind mount `./backups` (7-day retention) |
+## Quickstart
 
-The app and the database are reachable only on the internal Docker network. Mosquitto's port 1883 is published on `127.0.0.1`, so a simulator on the host can connect.
-
-## Usage
-
-Copy the kit into a clone of the app repository and start the stack. The examples use PowerShell:
-
-```powershell
-git clone https://github.com/ViRus06-R/Acoustic_sense.git; cd Acoustic_sense
-robocopy <path-to-this-repo>\devops-kit . /E
-Get-Content gitignore-additions.txt | Add-Content .gitignore; Remove-Item gitignore-additions.txt
-
-Copy-Item .env.docker.example .env
-# Set POSTGRES_PASSWORD, and set AUTH_SECRET (32+ chars) to the output of:
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-
-docker compose up -d --build
-docker compose exec app npm run seed -- --reset      # demo data (optional)
-```
-
-Then open <https://localhost> and accept the self-signed certificate warning.
-
-**Broker host:** the app stores its MQTT host in the database, and the default is `127.0.0.1`. Set it to `mosquitto` in **Settings > MQTT and broker**, or run this from Git Bash:
+You need Git, Docker Desktop (or Engine) with Compose, Node 24 (only for `gen-env.mjs`), and about 10 GB of free disk space. Run these from **Git Bash** (on Windows) or any POSIX shell:
 
 ```bash
-docker compose exec db psql -U postgres -d acoustic_sense -c "INSERT INTO settings(key,value) VALUES ('broker','{\"host\":\"mosquitto\"}') ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value;"
-docker compose restart app
+git clone https://github.com/faaizkhanM/Acoustic_Sense_DevOps.git
+git clone https://github.com/ViRus06-R/Acoustic_sense.git app
+git -C app checkout a29c0a8                       # the commit the kit is pinned to
+sh Acoustic_Sense_DevOps/devops-kit/apply-kit.sh app
+cd app
+
+node scripts/ci/gen-env.mjs                        # .env with random secrets (git-ignored, not printed)
+docker compose up -d --build --wait                # db, mosquitto, app, nginx, grafana, backup
+docker compose exec -T app npm run seed -- --reset
+docker compose exec -T app node scripts/ci/configure-stack.mjs
+docker compose restart app && docker compose up -d --wait
+docker compose --profile sim up -d simulator      # simulated ESP32-S3 nodes over MQTT
 ```
 
-To send simulated node data:
+| What | Where | Login |
+|---|---|---|
+| Dashboard | <https://localhost> (accept the self-signed certificate) | demo accounts from `DEMO-CREDENTIALS.md`; the password is `DEMO_PASSWORD` in `.env` |
+| Grafana | <http://127.0.0.1:3001> → *Acoustic Sense - system health* | `admin` / `GRAFANA_ADMIN_PASSWORD` in `.env` |
+| Health | `curl -k https://localhost/api/health` | – |
+
+Stop with `docker compose down` (keeps data), or `docker compose down -v` (wipes the volumes).
+
+## Defense statement
+
+The exact text from `Acoustic_Sense_DevOps_Plan.xlsx` > *Defense Statement*:
+
+> "Every push triggers a Jenkins pipeline that builds Docker images, runs unit tests, starts the full system with docker-compose, runs Selenium tests against it, and deploys. Grafana monitors the running system, and secrets are never stored in the code."
+
+This covers version control, containers, CI/CD, testing, monitoring and security. Say only what has been shown on the demo machine. [docs/DEVOPS_PLAN.md](docs/DEVOPS_PLAN.md#defense-statement-exact-from-the-spreadsheet) lists what makes each clause true. Deployment is a staged, approval-gated hook until a VM is configured.
+
+**In one line per concept:**
+
+- **Git:** feature branches into a protected `main`. Contract files are co-owned, so the other person always reviews them, and a CI contract test fails if the MQTT doc, backend schema and simulator drift apart.
+- **Docker:** one `docker compose up` starts 6 services, with healthchecks, `depends_on: service_healthy`, `restart: unless-stopped` and named volumes. Only Nginx is public.
+- **Jenkins:** 14 declarative stages. The test stack is throw-away (own project name, random secrets) and is always torn down.
+- **Testing:** 108 unit tests (RBAC guards on real handlers, ingestion, MQTT contract, env validation) plus 7 Selenium tests. Each rule is checked in the UI and against the API. A mutation check proved the suite fails if a Viewer is ever allowed to acknowledge.
+- **Secrets:** nothing secret in git. The app refuses to start in production with missing or placeholder secrets. CI generates per-build secrets, and long-lived ones are Jenkins credentials bound per stage. `check-secrets.sh` gates the pipeline.
+
+## Defense demo: exact commands
+
+These run from the `app` folder after the Quickstart.
 
 ```bash
-python -m pip install paho-mqtt
-python scripts/simulator.py
+# 1. Git workflow
+git -C ../Acoustic_Sense_DevOps log --oneline --graph -8
+cat .github/CODEOWNERS | sed -n '/Shared contracts/,$p'
+
+# 2. Secrets: scan, and the app refusing unsafe config
+sh scripts/ci/check-secrets.sh .
+git check-ignore -v .env backups/x.sql.gz
+docker compose run --rm --no-deps -e AUTH_SECRET=short app   # prints "invalid configuration", exits 1
+
+# 3. Containers
+docker compose ps                                 # all (healthy)
+curl -k https://localhost/api/health
+
+# 4. Tests
+npm ci && npx vitest run                          # 108 passed
+docker compose --profile e2e run --rm e2e         # 7 Selenium RBAC tests in Chrome
+
+# 5. Self-healing + monitoring
+docker compose exec app node -e "process.kill(1,'SIGTERM')"; sleep 30; docker compose ps app   # restarted, healthy
+# open http://127.0.0.1:3001 -> Acoustic Sense - system health
 ```
 
-## Verified
+For the Jenkins run: create a Pipeline job from SCM with this repo (`devops-kit/Jenkinsfile`) or the app repo (`Jenkinsfile`), then click *Build with Parameters*.
 
-Tested with Docker 29.8 and Compose 5.5 against app commit `a29c0a8`:
+## Status and limits
 
-- All five services start, and `db`, `mosquitto` and `app` report healthy.
-- `http://localhost` redirects to HTTPS. HSTS and CSP headers are present, and port 3000 is not reachable from the host.
-- Sign-in, the REST API and the Server-Sent Events stream all work through Nginx.
-- A forged `X-Forwarded-For` header is ignored, and the audit log records the real client address.
-- Simulator data flows through Mosquitto and the ingestion worker into PostgreSQL.
-- A killed `app` container restarts automatically.
-- Data survives `docker compose down` / `up`.
-- A backup was written and restored successfully.
-- CI steps run inside the image: lint and typecheck are clean, and all 88 tests pass.
-
-## Not yet covered
-
-- Mosquitto per-node ACLs and TLS on port 8883. See `docs/broker.md` in the app repo.
-- CA-signed certificates. The demo uses a self-signed one.
-- A separate ingestion-worker container. Ingestion currently runs inside the Next.js process.
-
-## CI note
-
-The workflow in `devops-kit/.github/workflows/ci.yml` needs the app's source code. It runs once copied into the app repository, not in this one.
+- Verified on 22 Dec 2026: patch application, lint, typecheck, 108/108 unit tests, ruff, the secret scan with leak probes, `docker compose config`, the env fail-fast, `/api/health`, and **Selenium 7/7** against the kit-applied app. See [docs/DEVOPS.md](docs/DEVOPS.md#verification-record-22-dec-2026).
+- **Not yet run here:** the image build and `docker compose up` with Grafana and the containerized Selenium. The build machine ran out of disk space and Docker Desktop's image store failed. Also not yet run: a real Jenkins server run.
+- The kit isn't merged into the app repo yet, because that needs collaborator access for `faaizkhanM` ([how to sync](docs/DEVOPS.md#syncing-back-to-the-app-repository)).
+- Not covered: Mosquitto TLS on 8883, CA-signed certificates, model/MFCC manifest versioning, and a separate ingestion-worker container.

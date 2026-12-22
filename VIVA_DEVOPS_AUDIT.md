@@ -1,5 +1,7 @@
 # Acoustic Sense: DevOps audit for the viva
 
+> **Update 22 Dec 2026:** this audit predates branch `feat/devops-must-haves`. Jenkins (`devops-kit/Jenkinsfile`), Selenium RBAC tests, Grafana, Mosquitto authentication and runtime secret validation now exist in the kit. Rows below that say "No" for those reflect the app repo as audited. Current state: [docs/DEVOPS.md](docs/DEVOPS.md).
+
 Audited 18 Dec 2026 against `https://github.com/ViRus06-R/Acoustic_sense.git` @ `a29c0a8` (branch `main`) and `Acoustic_Sense_SRDS.docx` (Figure 5.1 extracted from the document). Every path, line number and SHA below was read from the cloned repository or from the GitHub API, not assumed.
 
 ## 1. Verdict in one paragraph

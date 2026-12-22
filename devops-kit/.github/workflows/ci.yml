@@ -1,3 +1,5 @@
+# Secondary mirror of the Jenkins core checks on GitHub-hosted runners (fast PR feedback).
+# The Jenkinsfile is the main pipeline (compose stack, Selenium RBAC, approval-gated deploy).
 name: CI
 
 on:
@@ -10,13 +12,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Secret scan
+        run: sh scripts/ci/check-secrets.sh .
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run typecheck
+      - run: npx next typegen && npm run typecheck
       - run: npm test
 
   docker:
@@ -26,7 +30,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the app image
         run: docker build -t acoustic-sense/app:${{ github.sha }} .
-      - name: Validate the compose file
-        run: |
-          printf 'POSTGRES_PASSWORD=ci\nAUTH_SECRET=%s\n' "$(openssl rand -base64 48)" > .env
-          docker compose config --quiet
+      - name: Validate the compose file (throw-away secrets)
+        run: node scripts/ci/gen-env.mjs --ci && docker compose --profile sim --profile e2e config --quiet
