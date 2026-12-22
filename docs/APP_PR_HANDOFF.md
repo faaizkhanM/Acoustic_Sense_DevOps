@@ -1,4 +1,6 @@
-# Handoff: DevOps kit PR to `ViRus06-R/Acoustic_sense`
+# Handoff: DevOps kit in `ViRus06-R/Acoustic_sense`
+
+> **Status (22 Dec 2026): merged.** `ci/devops-must-haves` was merged into `main` as `25e7dbe` (`--no-ff`) by Faaiz after a full verification run (lint, typecheck, 108/108, secret scan, compose stack healthy, Selenium RBAC 7/7, Grafana via `grafana_ro`). Branch protection was not yet on and `gh` was not signed in, so no PR review happened. **Hamza: please review the merge after the fact** using the checklist below, then switch on branch protection so that from now on changes to `main` go through a PR.
 
 **For:** Muhammad Hamza (`ViRus06-R`, repository owner) · **From:** Faaiz Khan (`faaizkhanM`)
 
@@ -8,7 +10,7 @@
 |---|---|
 | Branch | `ci/devops-must-haves` (pushed to `ViRus06-R/Acoustic_sense`) |
 | Base | `main` @ `a29c0a8` |
-| Open the PR | <https://github.com/ViRus06-R/Acoustic_sense/pull/new/ci/devops-must-haves> |
+| Merged as | `25e7dbe` on `main`: <https://github.com/ViRus06-R/Acoustic_sense/commit/25e7dbe> |
 | Source of the change | `devops-kit/` in [faaizkhanM/Acoustic_Sense_DevOps](https://github.com/faaizkhanM/Acoustic_Sense_DevOps), applied with `sh devops-kit/apply-kit.sh` |
 | Size | 2 commits (`d059ebb` kit, `9b745d5` reliability fixes from the full-stack run); 48 files, +2072 / −41 |
 
@@ -27,7 +29,7 @@
 3. `sh scripts/ci/check-secrets.sh .` should end with `SECRET-SCAN: OK`.
 4. Add `DEMO_PASSWORD=<12+ chars with a number and a symbol, no # or $>` to `.env.local`, then confirm the local demo still works (`npm run db`, `npm run broker`, `npm run seed -- --reset`, `npm run dev`).
 5. Optional: run the full stack with `node scripts/ci/gen-env.mjs && docker compose up -d --build --wait` (see the DevOps repo README). Faaiz verified it on 22 Dec 2026: all services healthy, and Selenium RBAC 7/7 inside the compose `e2e` profile.
-6. Approve and **squash-merge**. Use this commit title: `ci: add Docker Compose stack, Jenkins pipeline, Selenium RBAC tests and secrets management`.
+6. Already merged (`25e7dbe`). If you find a problem, open a `fix/` branch and PR; don't rewrite `main`.
 
 ## Not in this PR: the GitHub Actions mirror
 

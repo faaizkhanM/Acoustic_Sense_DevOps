@@ -179,13 +179,12 @@ Run on app branch `ci/devops-must-haves` (`a29c0a8` + kit) under Docker Desktop 
 
 ## Syncing back to the app repository
 
-The app repo belongs to `ViRus06-R`. Pushing there needs collaborator (write) access for `faaizkhanM`, or a fork. With access:
+Done on 22 Dec 2026. The kit (`d059ebb`, plus `9b745d5` fixes) is merged into `ViRus06-R/Acoustic_sense` `main` as `25e7dbe`. Future kit changes go the same way, through a PR once branch protection is on:
 
 ```bash
-git clone https://github.com/ViRus06-R/Acoustic_sense.git && cd Acoustic_sense
-git switch -c ci/devops-must-haves
+cd Acoustic_sense && git switch main && git pull
+git switch -c ci/<change>
 sh ../Acoustic_Sense_DevOps/devops-kit/apply-kit.sh .
-sh scripts/ci/check-secrets.sh . && npm ci && npm run lint && npm test
-git add -A && git commit -m "ci: add Jenkins pipeline, compose stack, Selenium RBAC tests and secrets management"
-git push -u origin ci/devops-must-haves      # then open the PR; Hamza reviews as code owner
+sh scripts/ci/check-secrets.sh . && npm ci && npm run lint && npx vitest run
+git add -A && git commit -m "ci: <change>" && git push -u origin ci/<change>   # then open the PR
 ```
