@@ -1,0 +1,8 @@
+# Code owners for faaizkhanM/Acoustic_Sense_DevOps (the DevOps kit). See devops-kit/CONTRIBUTING.md.
+*                                       @faaizkhanM
+# App code edits and shared contracts that the kit carries into ViRus06-R/Acoustic_sense: both review
+/devops-kit/patches/                    @faaizkhanM @ViRus06-R
+/devops-kit/lib/                        @faaizkhanM @ViRus06-R
+/devops-kit/app/                        @faaizkhanM @ViRus06-R
+/devops-kit/tests/contract/             @faaizkhanM @ViRus06-R
+/devops-kit/.github/CODEOWNERS          @faaizkhanM @ViRus06-R
