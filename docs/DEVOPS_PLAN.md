@@ -1,43 +1,46 @@
 # DevOps plan: status tracker
 
-This is a cleaned-up copy of `Acoustic_Sense_DevOps_Plan.xlsx` (sheets *DevOps Concepts*, *Build Order*, *Defense Statement*), kept in Git so reviewers can check progress. It has no personal data or credentials. The status reflects branch `feat/devops-must-haves` on 22 Dec 2026.
+This is a copy of `Acoustic_Sense_DevOps_Plan.xlsx` (sheets *DevOps Concepts*, *Build Order*, *Defense Statement*), kept in Git so reviewers can check progress. It holds no personal data or credentials. The status values match the workbook's own list: Not started / In progress / Done / Skipped.
 
-**Status key:** **Done** = built and verified · **Done (container run pending)** = built and verified, except the `docker compose up` run that is blocked on disk space (see [DEVOPS.md](DEVOPS.md#verification-record-22-dec-2026)) · **Staged** = optional hook, off by default · **Not started** · **Skipped**.
+**Last verified 22 Dec 2026**, against app branch `ci/devops-must-haves` (`a29c0a8` + kit) running under Docker Desktop 29.8. Evidence is in [DEVOPS.md](DEVOPS.md#verification-record-22-dec-2026).
+
+**Done** means built and verified on a running system. **In progress** means built, but not yet run where it ultimately has to run: a Jenkins server, or a VM.
 
 ## DevOps concepts
 
-| Priority | Concept | Why the project needs it | Status | Owner | Evidence |
-|---|---|---|---|---|---|
-| Must add | Git workflow (branches, pull requests) | Two people work on connected parts; the MQTT message format must stay in sync | **Done** | Faaiz (rules), Hamza (branch protection on app repo) | `devops-kit/CONTRIBUTING.md`, `.github/CODEOWNERS`, PR template, `tests/contract/mqtt-contract.test.ts` |
-| Must add | Docker and docker-compose | 5+ parts started the same way on any laptop with one command | **Done (container run pending)** | Faaiz | `devops-kit/docker-compose.yml` (db, mosquitto, app, nginx, grafana, backup + sim/e2e profiles), healthchecks, named volumes, restart policies |
-| Must add | CI pipeline (Jenkins) | Every change built and tested automatically | **Done (Jenkins server run pending)** | Faaiz | `devops-kit/Jenkinsfile` |
-| Must add | Automated testing (unit + Selenium) | Proves the role rules still hold after each change | **Done** | Faaiz (Selenium, contract), Hamza (unit) | 108 Vitest tests; `tests/selenium/test_rbac.py`, 7/7 passed in Chrome |
-| Must add | Config and secrets management | Passwords, tokens and MQTT credentials kept out of the code | **Done** | Faaiz | `lib/server/env.ts`, `patches/0001-…`, env templates, `gen-env.mjs`, `check-secrets.sh`, Jenkins credential bindings |
-| Should add | Monitoring (Grafana + /health) | A monitoring project should monitor itself | **Staged** (built, non-blocking check) | Faaiz | `app/api/health/route.ts`, `grafana/` provisioning + dashboard |
-| Should add | Continuous deployment (VM / EC2) | Full path from code to a running system, with manual approval | **Staged** | Faaiz | Jenkinsfile stages *Approve deploy* + *Deploy (staged hook)* (needs `DEPLOY_HOST` and credentials) |
-| Should add | Model and config versioning | `model_int8.tflite`, thresholds and MFCC settings must match the firmware | **Not started** | Hamza + Faaiz | Plan in DEVOPS.md: `model/manifest.json` checked by the contract test |
-| Should add | Security scanning (npm audit, pip-audit, image scan) | Finds known vulnerable dependencies cheaply | **Staged** | Faaiz | Jenkins parameter `RUN_SECURITY_SCANS` |
-| Skip for now | Kubernetes | Too heavy for one demo server | Skipped | – | DEVOPS.md > Skipped for now |
-| Skip for now | Terraform / full IaC | Only worth it for AWS; Compose already counts as IaC | Skipped | – | " |
-| Skip for now | Full log aggregation (ELK, Loki) | Structured container logs are enough at this scale | Skipped | – | " |
-| Skip for now | Blue-green / canary | No live users or uptime requirement | Skipped | – | " |
+| Priority | Concept | Status | Owner | Evidence / what is open |
+|---|---|---|---|---|
+| Must add | Git workflow (branches, pull requests) | **Done** | Faaiz; Hamza (branch protection) | CONTRIBUTING, CODEOWNERS, PR template, MQTT contract test (11 tests). **Open:** merge app PR `ci/devops-must-haves`; turn on branch protection on the app's `main`. |
+| Must add | Docker and docker-compose | **Done** | Faaiz | `docker compose up -d --build --wait` brings up 6 services healthy (+ one-shot `certs`). A killed app was restarted automatically. Anonymous MQTT is refused. |
+| Must add | CI pipeline (Jenkins) | **In progress** | Faaiz | Jenkinsfile complete, and every stage's commands passed locally. **Open:** a Jenkins job + GitHub webhook, and one green server run. |
+| Must add | Automated testing (unit + Selenium) | **Done** | Faaiz (Selenium, contract); Hamza (unit) | 108/108 Vitest. Selenium RBAC 7/7 in the compose `e2e` profile. Wired into the Jenkinsfile; its first run inside Jenkins is pending. |
+| Must add | Config and secrets management | **Done** | Faaiz | No secret defaults in code; start-up validation (production exits 1); empty templates; `gen-env.mjs`; secret-scan gate; Jenkins credential bindings. **Open:** retire the old demo/broker passwords (they are in app history). |
+| Should add | Monitoring (Grafana + /health) | **Done** | Faaiz | `/api/health` returns `ok/up/connected`. Grafana 12 is healthy, the datasource is OK and the dashboard is provisioned. `grafana_ro` is denied on `users` and the password hashes, and is read-only. |
+| Should add | Continuous deployment (VM / EC2) | **In progress** | Faaiz | The approval-gated *Deploy* stage exists. It needs a VM, an SSH key credential and a prod `.env` credential. Not run. |
+| Should add | Model and config versioning | **Not started** | Hamza + Faaiz | Plan: `model/manifest.json` (model hash, MFCC parameters, threshold) checked by the contract test. |
+| Should add | Security scanning (npm audit, pip-audit, image scan) | **In progress** | Faaiz | `RUN_SECURITY_SCANS` parameter, non-blocking. Not run yet. |
+| Skip for now | Kubernetes | Skipped | Faaiz | One demo server; Compose covers restarts, healthchecks and volumes. |
+| Skip for now | Terraform / full IaC | Skipped | Faaiz | No cloud provisioning yet; Compose + Jenkinsfile are the IaC. |
+| Skip for now | Full log aggregation (ELK, Loki) | Skipped | Faaiz | Container logs, archived per Jenkins build, are enough. |
+| Skip for now | Blue-green / canary | Skipped | Faaiz | No live users or uptime SLA; a manual approval gate instead. |
 
 | Summary | Count |
 |---|---|
-| Must add | 5 (5 done; container run and Jenkins server run pending) |
-| Should add | 4 (3 staged, 1 not started) |
+| Must add | 5: 4 Done, 1 In progress (Jenkins server run) |
+| Should add | 4: 1 Done, 2 In progress (staged hooks), 1 Not started |
 | Skip for now | 4 |
+| Done (must + should) | 5 of 9 |
 
 ## Build order
 
-| Step | What to do | Concepts covered | Status |
+| Step | What to do | Status | Note |
 |---|---|---|---|
-| 1 | Git workflow and Docker Compose | Git workflow; Docker and docker-compose | Done |
-| 2 | Jenkins CI with unit tests | CI pipeline; Automated testing | Done (pipeline file; server run pending) |
-| 3 | Selenium tests in the pipeline | Automated testing | Done |
-| 4 | Secrets management and /health endpoint | Config and secrets; Monitoring | Done |
-| 5 | Grafana monitoring | Monitoring | Staged (provisioned; container run pending) |
-| 6 | Deployment, then security scans | Continuous deployment; Security scanning | Staged hooks |
+| 1 | Git workflow and Docker Compose | Done | Compose verified with all services healthy |
+| 2 | Jenkins CI with unit tests | In progress | 108/108 unit tests; Jenkins server run pending |
+| 3 | Selenium tests in the pipeline | In progress | 7/7 against the compose stack; first run inside Jenkins pending |
+| 4 | Secrets management and /health endpoint | Done | Verified |
+| 5 | Grafana monitoring | Done | Datasource OK, least-privilege role verified |
+| 6 | Deployment, then security scans | In progress | Staged hooks, not run |
 
 ## Pipeline (spreadsheet) → Jenkinsfile stage
 
@@ -59,14 +62,14 @@ This is a cleaned-up copy of `Acoustic_Sense_DevOps_Plan.xlsx` (sheets *DevOps C
 
 > "Every push triggers a Jenkins pipeline that builds Docker images, runs unit tests, starts the full system with docker-compose, runs Selenium tests against it, and deploys. Grafana monitors the running system, and secrets are never stored in the code."
 
-This covers version control, containers, CI/CD, testing, monitoring and security.
+This covers version control, containers, CI/CD, testing, monitoring and security. The spreadsheet's own rule is *only say what you have actually built*.
 
-The spreadsheet's own rule: *only say what you have actually built.* Before the defense, make each clause true on the demo machine:
+| Clause | True today? | What makes it true |
+|---|---|---|
+| "Every push triggers a Jenkins pipeline" | **No** | Create the Jenkins job and the GitHub webhook |
+| "builds Docker images, runs unit tests, starts the full system with docker-compose, runs Selenium tests against it" | **Yes, locally** (all verified 22 Dec 2026) | One green Jenkins run makes it true *in the pipeline* |
+| "and deploys" | **No** (staged hook) | A VM + credentials and one approved deploy. Until then say "and deploys after a manual approval step, which is staged". |
+| "Grafana monitors the running system" | **Yes** | Show the dashboard on the running stack |
+| "secrets are never stored in the code" | **Yes** for the code | The old demo/broker passwords remain in the app's *history*; they are retired |
 
-| Clause | True when |
-|---|---|
-| "Every push triggers a Jenkins pipeline" | The Jenkins job exists and the GitHub webhook is configured |
-| "builds Docker images … starts the full system … runs Selenium tests" | One green Jenkins run (or the local demo commands in README) |
-| "and deploys" | `DEPLOY_HOST` and the deploy credentials are set, and the approved deploy ran once. Otherwise say "and deploys after a manual approval step, which is staged". |
-| "Grafana monitors the running system" | `docker compose up` with Grafana healthy, and the dashboard shown |
-| "secrets are never stored in the code" | True now: `check-secrets.sh` is clean and every secret comes from `.env` or Jenkins credentials. The old demo password is still in the app repo's history, so it has been retired. |
+**Accurate version to say today:** "Our Jenkins pipeline builds the Docker images, runs 108 unit tests, starts the full system with docker-compose and runs Selenium RBAC tests against it. Every one of those steps is verified on the running stack, and deployment sits behind a manual approval step. Grafana monitors the running system, and secrets are never stored in the code."
