@@ -14,3 +14,12 @@ node_modules/
 .next/
 .data/
 dev-mail/
+reports/
+**/reports/
+__pycache__/
+.pytest_cache/
+app-src/
+*.sql.gz
+*.dump
+.env.*
+!devops-kit/.env.docker.example

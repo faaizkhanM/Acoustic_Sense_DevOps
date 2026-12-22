@@ -6,3 +6,10 @@
 Dockerfile  text eol=lf
 .dockerignore text eol=lf
 *.example   text eol=lf
+*.patch     text eol=lf
+Jenkinsfile text eol=lf
+*.mjs       text eol=lf
+*.py        text eol=lf
+*.ts        text eol=lf
+*.json      text eol=lf
+*.txt       text eol=lf
