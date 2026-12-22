@@ -2,7 +2,7 @@
 
 This is a copy of `Acoustic_Sense_DevOps_Plan.xlsx` (sheets *DevOps Concepts*, *Build Order*, *Defense Statement*), kept in Git so reviewers can check progress. It holds no personal data or credentials. The status values match the workbook's own list: Not started / In progress / Done / Skipped.
 
-**Last verified 22 Dec 2026**, against app branch `ci/devops-must-haves` (`a29c0a8` + kit) running under Docker Desktop 29.8. Evidence is in [DEVOPS.md](DEVOPS.md#verification-record-22-dec-2026).
+**Last verified 22 Dec 2026** on the app tree that is now `main` @ `25e7dbe` in `ViRus06-R/Acoustic_sense` (`a29c0a8` + kit), running under Docker Desktop 29.8. Evidence is in [DEVOPS.md](DEVOPS.md#verification-record-22-dec-2026).
 
 **Done** means built and verified on a running system. **In progress** means built, but not yet run where it ultimately has to run: a Jenkins server, or a VM.
 
@@ -10,7 +10,7 @@ This is a copy of `Acoustic_Sense_DevOps_Plan.xlsx` (sheets *DevOps Concepts*, *
 
 | Priority | Concept | Status | Owner | Evidence / what is open |
 |---|---|---|---|---|
-| Must add | Git workflow (branches, pull requests) | **Done** | Faaiz; Hamza (branch protection) | CONTRIBUTING, CODEOWNERS, PR template, MQTT contract test (11 tests). **Open:** merge app PR `ci/devops-must-haves`; turn on branch protection on the app's `main`. |
+| Must add | Git workflow (branches, pull requests) | **Done** | Faaiz; Hamza (branch protection) | CONTRIBUTING, CODEOWNERS, PR template, MQTT contract test (11 tests). Kit merged into the app's `main` (`25e7dbe`). **Open:** Hamza's post-merge review; branch protection on the app's `main`. |
 | Must add | Docker and docker-compose | **Done** | Faaiz | `docker compose up -d --build --wait` brings up 6 services healthy (+ one-shot `certs`). A killed app was restarted automatically. Anonymous MQTT is refused. |
 | Must add | CI pipeline (Jenkins) | **In progress** | Faaiz | Jenkinsfile complete, and every stage's commands passed locally. **Open:** a Jenkins job + GitHub webhook, and one green server run. |
 | Must add | Automated testing (unit + Selenium) | **Done** | Faaiz (Selenium, contract); Hamza (unit) | 108/108 Vitest. Selenium RBAC 7/7 in the compose `e2e` profile. Wired into the Jenkinsfile; its first run inside Jenkins is pending. |
