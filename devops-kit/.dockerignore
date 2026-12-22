@@ -13,3 +13,10 @@ docs/verification/screens
 !.env.example
 nginx/certs
 backups
+reports
+tests/selenium
+.pytest_cache
+__pycache__
+.ruff_cache
+Jenkinsfile
+grafana
